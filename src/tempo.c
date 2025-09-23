@@ -50,7 +50,7 @@ A timeseries is a text stream that must satisfy the following syntax:\n\
 
 // String delimiters
 #define DATE_DELIMITER "-"
-#define HOUR_DELIMITER ":"
+#define TIME_DELIMITER ":"
 
 
 // Code d'erreur et messages d'erreur
@@ -145,6 +145,12 @@ bool is_horodate_format_valid(const char* horodate);
  * @param chaine The string from which to remove the newline character.
  */
 void remove_newline(char * chaine);
+/**
+ * Validate a time string in the format HH:MM:SS.
+ * @param time The time string to validate.
+ * @return true if the time is valid, false otherwise.
+ */
+bool validate_time(char* time);
 //endregion
 
 //region Functions definitions
@@ -156,6 +162,7 @@ int show_timeseries(struct Timeseries* timeseries, char* listArguments, int numb
   char line[100];
   char line_copy[100];
   int is_date_valid = OK;
+  int is_time_valid = OK;
 
   // Lecture de la première ligne (datetime de référence)
   char* horodate = fgets(line, sizeof(line), stdin);
@@ -173,12 +180,16 @@ int show_timeseries(struct Timeseries* timeseries, char* listArguments, int numb
   char* time = strtok(NULL, "T");
   // Appel de la fonction de validation de la date
   is_date_valid = validate_date(date);
+  is_time_valid = validate_time(time);
 
-  if (!is_date_valid)
+  //TODO Ajouter de la validation en cas d\'heure invalide
+
+  if (!is_date_valid || !is_time_valid)
   {
     fprintf(stderr, ERR_HORODATE_INVALID, line_copy);
     return ERR_OBSERVATION;
   }
+
 
   // while (fgets(line, sizeof(line),  stdin)){
   //   printf("%s", line);
@@ -192,9 +203,6 @@ int show_timeseries(struct Timeseries* timeseries, char* listArguments, int numb
 int validate_date(char* date)
 {
   // Copie de la date pour l'affichage en cas d'erreur
-  char date_copy[11];
-  strcpy(date_copy, date);
-
   const int year = atoi(strtok(date, DATE_DELIMITER));
   const int month = atoi(strtok(NULL, DATE_DELIMITER));
   const int day = atoi(strtok(NULL, DATE_DELIMITER));
@@ -244,7 +252,18 @@ int validate_date(char* date)
 
   return date_is_invalid == 0 ? 1 : 0;
 }
+bool validate_time(char* time)
+{
+    const int hour = atoi(strtok(time,TIME_DELIMITER));
+    const int minute = atoi(strtok(NULL,TIME_DELIMITER));
+    const int second = atoi(strtok(NULL,TIME_DELIMITER));
 
+    bool time_is_invalid = false;
+  if ((hour < 0 || hour > 23) || (minute < 0 || minute > 59) || (second < 0 || second > 59))
+    time_is_invalid = true;
+
+  return time_is_invalid == 0 ? true : false;
+}
 bool is_integer(const char* str)
 {
   regex_t regex;
