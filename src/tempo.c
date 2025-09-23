@@ -3,6 +3,7 @@
 #include <string.h>
 #include <stdbool.h>
 #include <regex.h>
+#include <stdlib.h>
 
 // Constants
 // ---------
@@ -39,6 +40,8 @@ A timeseries is a text stream that must satisfy the following syntax:\n\
 #define HELP_SUBCOMMAND "help"
 #define DESCRIBE_SUBCOMMAND "describe"
 #define SHOW_SUBCOMMAND "show"
+#define MIN_YEAR 1902
+#define MAX_YEAR 2037
 
 // Regex Patterns
 #define INTEGER_PATTERN "^(0|([-]?[1-9][0-9]*))$"
@@ -54,22 +57,41 @@ A timeseries is a text stream that must satisfy the following syntax:\n\
 #define ERR_SUBCOMMAND_MANDATORY_MSG "error: subcommand is mandatory\n"
 #define ERR_SUBCOMMAND_UNKNOWN_MSG "error: unrecognized subcommand '%s'\n"
 #define ERR_HORODATE_BAD_FORMAT "error: invalid datetime format (should be YYYY-mm-DDTHH:MM:SS)\n"
-#define ERR_HORODATE_INVALID "error: invalid datetime"
+#define ERR_HORODATE_INVALID "error: invalid datetime (%s)"
 #define ERR_OBSERVATION_BAD_FORMAT "error: invalid observation format"
 #define ERR_OBSERVATION_OFFSET_NOT_POSITIVE "error: invalid offset"
 
-// Enum des code d'erreur
-enum CodeErreur {
+// Enum des codes d'erreur
+enum CodeErreur
+{
   OK = 0,
   ERR_SUBCOMMAND = 1,
   ERR_OBSERVATION = 2,
+};
+
+//Enum mois de l'année
+enum Month
+{
+  JANUARY = 1,
+  FEBRUARY = 2,
+  MARCH = 3,
+  APRIL = 4,
+  MAY = 5,
+  JUNE = 6,
+  JULY = 7,
+  AUGUST = 8,
+  SEPTEMBER = 9,
+  OCTOBER = 10,
+  NOVEMBER = 11,
+  DECEMBER = 12
 };
 
 // Types
 // -----
 
 // A datetime
-struct Datetime {
+struct Datetime
+{
   // The 'time_t' representation of the datetime
   time_t t;
   // The RFC3339 string representation of the datetime
@@ -77,7 +99,8 @@ struct Datetime {
 };
 
 // A timeseries
-struct Timeseries {
+struct Timeseries
+{
   // The start datetime of the timeseries
   struct Datetime start_datetime;
   // The last datetime of the timeseries
@@ -114,31 +137,47 @@ bool is_integer(const char* str);
  * @param horodate The horodate string to check.
  * @return true if the horodate is in the valid format, false otherwise.
  */
-bool is_horodate_format_valid(const char * horodate);
+bool is_horodate_format_valid(const char* horodate);
 
+/**
+ * Remove the newline character from a string, if present.
+ *
+ * @param chaine The string from which to remove the newline character.
+ */
+void remove_newline(char * chaine);
 //endregion
 
 //region Functions definitions
-// ---------------------  
-int show_timeseries(struct Timeseries* timeseries, char* listArguments, int numberArguments) {
+// ---------------------
+int show_timeseries(struct Timeseries* timeseries, char* listArguments, int numberArguments)
+{
   // Implementation de la fonction d'affichage
   // Lecture de la timeseries depuis l'entrée standard
   char line[100];
-  int validation_error = OK;
+  char line_copy[100];
+  int is_date_valid = OK;
 
   // Lecture de la première ligne (datetime de référence)
-  if ((fgets(line, sizeof(line), stdin) == NULL) || !is_horodate_format_valid(line)) {
+  char* horodate = fgets(line, sizeof(line), stdin);
+  // Retrait du caractère newline dans la chaine lu
+  remove_newline(horodate);
+  // Copie de la ligne pour affichage en cas d'erreur
+  strcpy(line_copy, horodate);
+  if (horodate == NULL || !is_horodate_format_valid(horodate))
+  {
     //TODO: gérer l'erreur en cas de data non fournie
     fprintf(stderr, ERR_HORODATE_BAD_FORMAT);
     return ERR_OBSERVATION;
-  } else {
-    char* date = strtok(line, "T");
-    char* time = strtok(NULL, "T");
-    // Appel de la fonction de validation de la date
-    printf("Date before send: %s\n", date);
-    validation_error = validate_date(date);
+  }
+  char* date = strtok(line, "T");
+  char* time = strtok(NULL, "T");
+  // Appel de la fonction de validation de la date
+  is_date_valid = validate_date(date);
 
-    printf("Validate error : %d\n", validation_error);
+  if (!is_date_valid)
+  {
+    fprintf(stderr, ERR_HORODATE_INVALID, line_copy);
+    return ERR_OBSERVATION;
   }
 
   // while (fgets(line, sizeof(line),  stdin)){
@@ -146,80 +185,146 @@ int show_timeseries(struct Timeseries* timeseries, char* listArguments, int numb
   //   // Traitement de la ligne lue
   //
   // }
-  
+
   return OK;
 }
 
-int validate_date(char* date) {
-  char* dateptr = strtok(date, DATE_DELIMITER);
+int validate_date(char* date)
+{
+  // Copie de la date pour l'affichage en cas d'erreur
+  char date_copy[11];
+  strcpy(date_copy, date);
 
-  while (dateptr != NULL && is_integer(dateptr))
+  const int year = atoi(strtok(date, DATE_DELIMITER));
+  const int month = atoi(strtok(NULL, DATE_DELIMITER));
+  const int day = atoi(strtok(NULL, DATE_DELIMITER));
+
+  bool date_is_invalid = false;
+
+  // Validation du mois
+  if (year < MIN_YEAR || year > MAX_YEAR)
   {
-    printf("Dateptr : %s; is_integer : %d\n", dateptr, is_integer(dateptr));
-    dateptr = strtok(NULL, DATE_DELIMITER);
+    date_is_invalid = true;
+  }
+  else
+  {
+    switch (month)
+    {
+    case JANUARY:
+    case MARCH:
+    case MAY:
+    case JULY:
+    case AUGUST:
+    case OCTOBER:
+    case DECEMBER:
+      {
+        date_is_invalid = day < 1 || day > 31;
+        break;
+      }
+    case APRIL:
+    case JUNE:
+    case SEPTEMBER:
+    case NOVEMBER:
+      {
+        date_is_invalid = day < 1 || day > 30;
+        break;
+      }
+    case FEBRUARY:
+      {
+        date_is_invalid = day < 1 || (!__isleap(year) && day > 28);
+        break;
+      }
+    default:
+      {
+        date_is_invalid = true;
+        break;
+      }
+    }
   }
 
-  return (dateptr == NULL);
+  return date_is_invalid == 0 ? 1 : 0;
 }
 
-bool is_integer(const char* str) {
-    regex_t regex;
-
-    int result = regcomp(&regex, INTEGER_PATTERN, REG_EXTENDED);
-
-    if (result == 0) {
-      // On retire les zéros non significatif devant
-      if (*str == '0')
-      {
-        str++;
-      }
-      result = regexec(&regex, str, 0, NULL, 0);
-      regfree(&regex);
-      return (result == 0 ? 1 : 0);
-    }
-    return 0;
-}
-
-bool is_horodate_format_valid(const char*  horodate)
+bool is_integer(const char* str)
 {
   regex_t regex;
-  int result = regcomp(&regex, HORODATE_FORMAT_PATTERN, REG_EXTENDED);
-  if (result == 0 )
+
+  int result = regcomp(&regex, INTEGER_PATTERN, REG_EXTENDED);
+
+  if (result == 0)
   {
-    result = regexec(&regex, horodate, 0, NULL,0);
+    // On retire les zéros non significatif devant
+    if (*str == '0')
+    {
+      str++;
+    }
+    result = regexec(&regex, str, 0, NULL, 0);
     regfree(&regex);
     return (result == 0 ? 1 : 0);
   }
   return 0;
+}
+
+bool is_horodate_format_valid(const char* horodate)
+{
+  regex_t regex;
+  int result = regcomp(&regex, HORODATE_FORMAT_PATTERN, REG_EXTENDED);
+  if (result == 0)
+  {
+    result = regexec(&regex, horodate, 0, NULL, 0);
+    regfree(&regex);
+    return (result == 0 ? 1 : 0);
+  }
+  return 0;
+}
+
+void remove_newline(char* chaine)
+{
+    char* p = chaine;
+    while (*p != '\0') {
+        if (*p == '\n') {
+            *p = '\0';
+            break;
+        }
+        p++;
+    }
 }
 //endregion
 
 // Main
 // ----
 
-int main(int argc, char* argv[]) {
+int main(int argc, char* argv[])
+{
   // Lecture et validation des entrées
-   char* subcommand = argv[1];
-   int return_code = OK; // Code de retour par défaut;
-   struct Timeseries timeseries;
+  char* subcommand = argv[1];
+  int return_code = OK; // Code de retour par défaut;
+  struct Timeseries timeseries;
 
   // Vérification si le nombre d'arguments est correct
-  if (argc < 2) {
+  if (argc < 2)
+  {
     fprintf(stderr, ERR_SUBCOMMAND_MANDATORY_MSG);
     return ERR_SUBCOMMAND;
   }
 
 
   // Traitement de la sous-commande
-  if (strcmp(subcommand, HELP_SUBCOMMAND) == 0) {
+  if (strcmp(subcommand, HELP_SUBCOMMAND) == 0)
+  {
     printf("%s\n", HELP);
-  } else if (strcmp(subcommand, DESCRIBE_SUBCOMMAND) == 0) {
+  }
+  else if (strcmp(subcommand, DESCRIBE_SUBCOMMAND) == 0)
+  {
     // Appel de la fonction de description
-
-  } else if (strcmp(subcommand, SHOW_SUBCOMMAND) == 0) {
+  }
+  else if (strcmp(subcommand, SHOW_SUBCOMMAND) == 0)
+  {
     // Appel de la fonction d'affichage
     return_code = show_timeseries(&timeseries, argv[2], argc);
-  } else {
+  }
+  else
+  {
     // Subcommand unknow
     fprintf(stderr, ERR_SUBCOMMAND_UNKNOWN_MSG, subcommand);
     return_code = ERR_SUBCOMMAND;

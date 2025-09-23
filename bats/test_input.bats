@@ -28,21 +28,18 @@ setup() {
 }
 
 @test "tempo show with wrong day returns an error" {
-  skip
   run tempo show < "$examples_dir/wrong_day.invalid"
   [ "$status" -eq 2 ]
   assert_output "error: invalid datetime (2025-02-29T00:00:00)"
 }
 
 @test "tempo show with wrong month returns an error" {
-  skip
   run tempo show < "$examples_dir/wrong_month.invalid"
   [ "$status" -eq 2 ]
   assert_output "error: invalid datetime (2025-23-04T00:00:00)"
 }
 
 @test "tempo show with wrong year returns an error" {
-  skip
   run tempo show < "$examples_dir/wrong_year.invalid"
   [ "$status" -eq 2 ]
   assert_output "error: invalid datetime (5002-06-04T00:00:00)"
