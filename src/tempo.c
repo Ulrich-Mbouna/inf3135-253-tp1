@@ -47,10 +47,12 @@ A timeseries is a text stream that must satisfy the following syntax:\n\
 #define INTEGER_PATTERN "^(0|([-]?[1-9][0-9]*))$"
 #define POSITIVE_INTEGER_PATTERN "^(0|([1-9][0-9]*))$"
 #define HORODATE_FORMAT_PATTERN "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}$"
+#define OBSERVATION_FORMAT_PATTERN "^-?[0-9]{1,}[[:blank:]]+-?[0-9]{1,}[[:blank:]]*$"
 
 // String delimiters
 #define DATE_DELIMITER "-"
 #define TIME_DELIMITER ":"
+#define OBSERVATION_DELIMITER " "
 
 
 // Code d'erreur et messages d'erreur
@@ -58,8 +60,8 @@ A timeseries is a text stream that must satisfy the following syntax:\n\
 #define ERR_SUBCOMMAND_UNKNOWN_MSG "error: unrecognized subcommand '%s'\n"
 #define ERR_HORODATE_BAD_FORMAT "error: invalid datetime format (should be YYYY-mm-DDTHH:MM:SS)\n"
 #define ERR_HORODATE_INVALID "error: invalid datetime (%s)"
-#define ERR_OBSERVATION_BAD_FORMAT "error: invalid observation format"
-#define ERR_OBSERVATION_OFFSET_NOT_POSITIVE "error: invalid offset"
+#define ERR_OBSERVATION_BAD_FORMAT "error: invalid observation format (%s)"
+#define ERR_OBSERVATION_OFFSET_NOT_POSITIVE "error: invalid offset (%s)"
 
 // Enum des codes d'erreur
 enum CodeErreur
@@ -151,6 +153,18 @@ void remove_newline(char * chaine);
  * @return true if the time is valid, false otherwise.
  */
 bool validate_time(char* time);
+/**
+ * Validate an observation string in the format OFFSET VALUE.
+ * @param observation The observation string to validate.
+ * @return true if the observation is valid, false otherwise.
+ */
+bool validate_observation(char* observation);
+/**
+ * Check if an observation string is in the valid format OFFSET VALUE.
+ * @param observation The observation string to check.
+ * @return true if the observation is in the valid format, false otherwise.
+ */
+bool is_observation_format_valid(const char* observation);
 //endregion
 
 //region Functions definitions
@@ -163,6 +177,9 @@ int show_timeseries(struct Timeseries* timeseries, char* listArguments, int numb
   char line_copy[100];
   int is_date_valid = OK;
   int is_time_valid = OK;
+  int is_observation_valid = OK;
+
+  char* observation;
 
   // Lecture de la première ligne (datetime de référence)
   char* horodate = fgets(line, sizeof(line), stdin);
@@ -189,6 +206,24 @@ int show_timeseries(struct Timeseries* timeseries, char* listArguments, int numb
     fprintf(stderr, ERR_HORODATE_INVALID, line_copy);
     return ERR_OBSERVATION;
   }
+
+  //Lecture et validation des observations
+  observation = fgets(line, sizeof(line), stdin);
+  remove_newline(observation);
+  strcpy(line_copy, observation);
+  if (observation == NULL || !is_observation_format_valid(observation))
+  {
+    fprintf(stderr, ERR_OBSERVATION_BAD_FORMAT, line_copy);
+    return ERR_OBSERVATION;
+  }
+  is_observation_valid = validate_observation(observation);
+
+  if (!is_observation_valid)
+  {
+    fprintf(stderr, ERR_OBSERVATION_OFFSET_NOT_POSITIVE, line_copy);
+    return ERR_OBSERVATION;
+  }
+
 
 
   // while (fgets(line, sizeof(line),  stdin)){
@@ -264,22 +299,17 @@ bool validate_time(char* time)
 
   return time_is_invalid == 0 ? true : false;
 }
-bool is_integer(const char* str)
+bool is_positive_integer(const char* str)
 {
   regex_t regex;
 
-  int result = regcomp(&regex, INTEGER_PATTERN, REG_EXTENDED);
+  int result = regcomp(&regex, POSITIVE_INTEGER_PATTERN, REG_EXTENDED);
 
   if (result == 0)
   {
-    // On retire les zéros non significatif devant
-    if (*str == '0')
-    {
-      str++;
-    }
     result = regexec(&regex, str, 0, NULL, 0);
     regfree(&regex);
-    return (result == 0 ? 1 : 0);
+    return result == 0 ? 1 : 0;
   }
   return 0;
 }
@@ -307,6 +337,29 @@ void remove_newline(char* chaine)
         }
         p++;
     }
+}
+
+bool validate_observation(char* observation)
+{
+  char* offset = strtok(observation, OBSERVATION_DELIMITER);
+
+  return is_positive_integer(offset);
+}
+
+bool is_observation_format_valid(const char* observation)
+{
+  regex_t regex;
+
+  int result = regcomp(&regex, OBSERVATION_FORMAT_PATTERN, REG_EXTENDED);
+
+  if (result == 0)
+  {
+    result = regexec(&regex, observation, 0, NULL,0);
+    regfree(&regex);
+
+    return result == 0 ? 1 : 0;
+  }
+  return 0;
 }
 //endregion
 
@@ -347,7 +400,9 @@ int main(int argc, char* argv[])
     // Subcommand unknow
     fprintf(stderr, ERR_SUBCOMMAND_UNKNOWN_MSG, subcommand);
     return_code = ERR_SUBCOMMAND;
+
   }
+
 
   return return_code;
 }
