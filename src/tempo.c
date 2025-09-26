@@ -5,6 +5,8 @@
 #include <regex.h>
 #include <stdlib.h>
 
+#include "utils.h"
+
 // Constants
 // ---------
 
@@ -165,7 +167,48 @@ bool validate_observation(char* observation);
  * @return true if the observation is in the valid format, false otherwise.
  */
 bool is_observation_format_valid(const char* observation);
+int manage_observations(struct Datetime);
 //endregion
+
+int manage_observations(struct Datetime reference_datetime)
+{
+  char line[100];
+  char line_copy[100];
+  int is_observation_valid;
+  int offset;
+  int value;
+  char* observation;
+  struct tm observation_info;
+
+
+  while ((observation = fgets(line, sizeof(line), stdin))){
+    remove_newline(observation);
+    strcpy(line_copy, observation);
+    if (!is_observation_format_valid(observation))
+    {
+      fprintf(stderr, ERR_OBSERVATION_BAD_FORMAT, line_copy);
+      return ERR_OBSERVATION;
+    }
+    is_observation_valid = validate_observation(observation);
+
+    if (!is_observation_valid)
+    {
+      fprintf(stderr, ERR_OBSERVATION_OFFSET_NOT_POSITIVE, line_copy);
+      return ERR_OBSERVATION;
+    }
+
+    // Récupération de l'offset et de la valeur
+    offset = atoi(strtok(line_copy, OBSERVATION_DELIMITER));
+    value = atoi(strtok(NULL, OBSERVATION_DELIMITER));
+
+    // Calcul de la date de reference + offset
+    reference_datetime.t += offset;
+    observation_info = *gmtime(&reference_datetime.t);
+
+    strftime(reference_datetime.rfc3339_string, sizeof(line), "%Y-%m-%dT%H:%M:%S", &observation_info);
+    printf("%s %d\n", reference_datetime.rfc3339_string, value);
+  }
+}
 
 //region Functions definitions
 // ---------------------
@@ -177,7 +220,16 @@ int show_timeseries(struct Timeseries* timeseries, char* listArguments, int numb
   char line_copy[100];
   int is_date_valid = OK;
   int is_time_valid = OK;
-  int is_observation_valid = OK;
+
+  // Déclaration de variables pour contenir les données de l'entrée
+  int year, month, day, hour, minute, second;
+  // La date de reference de la serie temporelle
+  struct tm reference_date;
+  struct Datetime reference_datetime;
+  // L'offset d'une observation
+  int offset;
+  // La valeur d'une observation
+  int value;
 
   char* observation;
 
@@ -200,39 +252,30 @@ int show_timeseries(struct Timeseries* timeseries, char* listArguments, int numb
   is_time_valid = validate_time(time);
 
   //TODO Ajouter de la validation en cas d\'heure invalide
-
   if (!is_date_valid || !is_time_valid)
   {
     fprintf(stderr, ERR_HORODATE_INVALID, line_copy);
     return ERR_OBSERVATION;
   }
 
-  //Lecture et validation des observations
-  observation = fgets(line, sizeof(line), stdin);
-  remove_newline(observation);
-  strcpy(line_copy, observation);
-  if (observation == NULL || !is_observation_format_valid(observation))
-  {
-    fprintf(stderr, ERR_OBSERVATION_BAD_FORMAT, line_copy);
-    return ERR_OBSERVATION;
-  }
-  is_observation_valid = validate_observation(observation);
+  // Conserver la valeur de la réference
+  sscanf(line_copy, "%d-%d-%dT%d:%d:%d",&year, &month, &day, &hour, &minute, &second);
+  
+  // Remplissage de la structure de la date de refenrece
+  reference_date = (struct tm) {
+    .tm_year = year - 1900,
+    .tm_mon = month - 1,
+    .tm_mday = day,
+    .tm_hour = hour,
+    .tm_min = minute,
+    .tm_sec = second,
+  };
 
-  if (!is_observation_valid)
-  {
-    fprintf(stderr, ERR_OBSERVATION_OFFSET_NOT_POSITIVE, line_copy);
-    return ERR_OBSERVATION;
-  }
+  //Copie de la valeur de la date de reference dans l'objet manipulé
+  strcpy(reference_datetime.rfc3339_string, line_copy);
+  reference_datetime.t = utils_timegm(&reference_date);
 
-
-
-  // while (fgets(line, sizeof(line),  stdin)){
-  //   printf("%s", line);
-  //   // Traitement de la ligne lue
-  //
-  // }
-
-  return OK;
+  return manage_observations(reference_datetime);
 }
 
 int validate_date(char* date)
