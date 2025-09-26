@@ -1,0 +1,4 @@
+.idea
+*.o
+src/*.o
+src/tempo
