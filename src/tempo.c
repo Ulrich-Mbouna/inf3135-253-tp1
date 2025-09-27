@@ -117,6 +117,17 @@ struct Timeseries
   int values[MAX_SIZE];
 };
 
+// An Observation
+struct Observation
+{
+  // The datetime associated to the observation
+  struct Datetime datetime;
+  // The value associated to the observation
+  int value;
+  // The offset of the observation
+  int offset;
+};
+
 //region Functions declarations
 int show_timeseries(struct Timeseries* timeseries, char* listArguments, int numberArguments);
 
@@ -167,9 +178,66 @@ bool validate_observation(char* observation);
  * @return true if the observation is in the valid format, false otherwise.
  */
 bool is_observation_format_valid(const char* observation);
-int manage_observations(struct Datetime);
+
+/**
+ * Read, validate and manage observations from standard input.
+ * @param reference_datetime The reference datetime for the observations.
+ * @return An integer status code (0 for success, non-zero for errors).
+ */
+int manage_observations(struct Datetime reference_datetime);
+
+/**
+ * Sort observations in chronological order. It take a structure Observation array as parameter
+ * and sort it in place according to the datetime field, precisely to it struct tm value.
+ * @param observations The array of observations to sort.
+ * @param numberObservations The number of observations in the array.
+ */
+void sort_observations(struct Observation observations[], int numberObservations);
+/**
+ * Compare two observations according to their offset value.
+ * @param observation1 The first observation.
+ * @param observation2 The second observation.
+ * @return A negative value if observation1 < observation2, a positive value 
+ * if observation1 > observation2, and 0 if they are equal.
+ */
+int compare_observations(const void* observation1, const void* observation2);
+/**
+ * Display a list of observations in format "RFC3339 date  VALUE".
+ * @param observations The array of observations to display.
+ * @param numberObservations The number of observations in the array.
+ */
+void show_observations(const struct Observation observations[], int numberObservations);
 //endregion
 
+
+
+//region Functions definitions
+// ---------------------
+// TODO: Retirer cette fonction plutard
+void printObservation(struct Observation *observation)
+{
+  printf("Observation----------------\nTimestamp : %lu\nRFC3339 Date : %s\nValue : %d\nOffset:%d\n",
+    observation->datetime.t, observation->datetime.rfc3339_string, observation->value,observation->offset);
+}
+
+void show_observations(const struct Observation observations[], const int numberObservations)
+{
+  struct Observation observation;
+  for (int i = 0; i < numberObservations; i++)
+  {
+    observation = observations[i];
+    printf("%s %d\n", observation.datetime.rfc3339_string, observation.value);
+  }
+}
+int compare_observations(const void* observation1, const void* observation2)
+{
+  return (((struct Observation*)observation1)->offset - ((struct Observation*)observation2)->
+    offset);
+}
+void sort_observations(struct Observation observations[], int numberObservations)
+{
+  qsort(observations, numberObservations, sizeof(struct Observation), compare_observations);
+}
 int manage_observations(struct Datetime reference_datetime)
 {
   char line[100];
@@ -177,19 +245,23 @@ int manage_observations(struct Datetime reference_datetime)
   int is_observation_valid;
   int offset;
   int value;
-  char* observation;
+  char* observation_line;
   struct tm observation_info;
+  // La liste des observations de la serie temporelle
+  struct Observation observations[MAX_SIZE];
+  // Indice de parcours des observations
+  int i = 0;
+  struct Datetime observation_datetime = reference_datetime;
 
-
-  while ((observation = fgets(line, sizeof(line), stdin))){
-    remove_newline(observation);
-    strcpy(line_copy, observation);
-    if (!is_observation_format_valid(observation))
+  while ((observation_line = fgets(line, sizeof(line), stdin))){
+    remove_newline(observation_line);
+    strcpy(line_copy, observation_line);
+    if (!is_observation_format_valid(observation_line))
     {
       fprintf(stderr, ERR_OBSERVATION_BAD_FORMAT, line_copy);
       return ERR_OBSERVATION;
     }
-    is_observation_valid = validate_observation(observation);
+    is_observation_valid = validate_observation(observation_line);
 
     if (!is_observation_valid)
     {
@@ -202,16 +274,26 @@ int manage_observations(struct Datetime reference_datetime)
     value = atoi(strtok(NULL, OBSERVATION_DELIMITER));
 
     // Calcul de la date de reference + offset
-    reference_datetime.t += offset;
-    observation_info = *gmtime(&reference_datetime.t);
+    observation_datetime.t = reference_datetime.t + offset;
+    observation_info = *gmtime(&observation_datetime.t);
 
-    strftime(reference_datetime.rfc3339_string, sizeof(line), "%Y-%m-%dT%H:%M:%S", &observation_info);
-    printf("%s %d\n", reference_datetime.rfc3339_string, value);
+    strftime(observation_datetime.rfc3339_string, sizeof(observation_datetime.rfc3339_string), "%Y-%m-%dT%X", &observation_info);
+
+    // Ajouter l'observation dans le tableau des observations
+    observations[i] = (struct Observation){
+      .datetime = observation_datetime,
+      .value = value,
+      .offset = offset
+    };
+    i++;
   }
-}
 
-//region Functions definitions
-// ---------------------
+  // les observations par ordre chronologique
+  sort_observations(observations, i);
+  show_observations(observations, i);
+
+  return  OK;
+}
 int show_timeseries(struct Timeseries* timeseries, char* listArguments, int numberArguments)
 {
   // Implementation de la fonction d'affichage
