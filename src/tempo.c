@@ -207,6 +207,14 @@ int compare_observations(const void* observation1, const void* observation2);
  * @param numberObservations The number of observations in the array.
  */
 void show_observations(const struct Observation observations[], int numberObservations);
+/**
+ * Check if an observation already exists in the array of observations.
+ * @param observations The array of observations to check.
+ * @param numberObservations The number of observations in the array.
+ * @param new_observation The observation to check for existence.
+ * @return A pointer to the found observation, or NULL if not found.
+ */
+struct Observation* is_contains(struct Observation observations[],struct Observation new_observation, int numberObservations);
 //endregion
 
 
@@ -218,6 +226,17 @@ void printObservation(struct Observation *observation)
 {
   printf("Observation----------------\nTimestamp : %lu\nRFC3339 Date : %s\nValue : %d\nOffset:%d\n",
     observation->datetime.t, observation->datetime.rfc3339_string, observation->value,observation->offset);
+}
+struct Observation* is_contains(struct Observation observations[],  struct Observation new_observation, int numberObservations)
+{
+  for (int i = 0; i < numberObservations; i++)
+  {
+    if ( observations[i].offset - new_observation.offset == 0 )
+    {
+      return &observations[i];
+    }
+  }
+  return NULL;
 }
 
 void show_observations(const struct Observation observations[], const int numberObservations)
@@ -252,6 +271,10 @@ int manage_observations(struct Datetime reference_datetime)
   // Indice de parcours des observations
   int i = 0;
   struct Datetime observation_datetime = reference_datetime;
+  // Une instance de chaque observation
+  struct Observation new_observation;
+  struct Observation* existant_observation;
+
 
   while ((observation_line = fgets(line, sizeof(line), stdin))){
     remove_newline(observation_line);
@@ -280,12 +303,22 @@ int manage_observations(struct Datetime reference_datetime)
     strftime(observation_datetime.rfc3339_string, sizeof(observation_datetime.rfc3339_string), "%Y-%m-%dT%X", &observation_info);
 
     // Ajouter l'observation dans le tableau des observations
-    observations[i] = (struct Observation){
+
+    new_observation = (struct Observation){
       .datetime = observation_datetime,
       .value = value,
       .offset = offset
     };
-    i++;
+
+    // On vérifie si l'observation en cours n'a pas déjà été pris en compte avec ce même offset
+    if (!((existant_observation = is_contains(observations, new_observation,i))))
+    {
+      observations[i] = new_observation;
+      i++;
+    } else
+    {
+      existant_observation->value = value;
+    }
   }
 
   // les observations par ordre chronologique

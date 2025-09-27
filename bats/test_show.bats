@@ -29,7 +29,6 @@ setup() {
 }
 
 @test "tempo show with timeseries with repeated offsets works" {
-  skip
   run tempo show < "$examples_dir/2dbl.ts"
   assert_output "2025-09-01T09:00:00 20"
 }
