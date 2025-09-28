@@ -129,7 +129,7 @@ struct Observation
 };
 
 //region Functions declarations
-int show_timeseries(struct Timeseries* timeseries, char* listArguments, int numberArguments);
+int read_timeseries();
 
 /**
  * Validate a date string in the format YYYY-MM-DD.
@@ -181,10 +181,14 @@ bool is_observation_format_valid(const char* observation);
 
 /**
  * Read, validate and manage observations from standard input.
+ * It takes a structure Observation array as parameter to store the observations
+ * and a reference datetime to calculate the actual datetime of each observation.
+ * @param observations The array to store the observations.
  * @param reference_datetime The reference datetime for the observations.
+ * @param numberObservations A pointer to an integer to store the number of observations read.
  * @return An integer status code (0 for success, non-zero for errors).
  */
-int manage_observations(struct Datetime reference_datetime);
+int manage_observations(struct Observation observations[], struct Datetime reference_datetime, int* numberObservations);
 
 /**
  * Sort observations in chronological order. It take a structure Observation array as parameter
@@ -215,6 +219,14 @@ void show_observations(const struct Observation observations[], int numberObserv
  * @return A pointer to the found observation, or NULL if not found.
  */
 struct Observation* is_contains(struct Observation observations[],struct Observation new_observation, int numberObservations);
+/**
+ * Display a description of the observations.It shows the domain (start and end datetime), the codomain (min and max values),
+ * the size of the observations, the duration in seconds from the start to the end datetime and the amplitude (max - min).
+ * @param observations The array of observations to describe.
+ * @param numberObservations The number of observations in the array.
+ * @param reference_datetime The reference datetime of the timeseries.
+ */
+void describe_observations(const struct  Observation observations[], int numberObservations, struct Datetime* reference_datetime);
 //endregion
 
 
@@ -257,7 +269,8 @@ void sort_observations(struct Observation observations[], int numberObservations
 {
   qsort(observations, numberObservations, sizeof(struct Observation), compare_observations);
 }
-int manage_observations(struct Datetime reference_datetime)
+int manage_observations(struct Observation observations[], struct Datetime reference_datetime,
+  int* numberObservations)
 {
   char line[100];
   char line_copy[100];
@@ -266,8 +279,6 @@ int manage_observations(struct Datetime reference_datetime)
   int value;
   char* observation_line;
   struct tm observation_info;
-  // La liste des observations de la serie temporelle
-  struct Observation observations[MAX_SIZE];
   // Indice de parcours des observations
   int i = 0;
   struct Datetime observation_datetime = reference_datetime;
@@ -323,11 +334,11 @@ int manage_observations(struct Datetime reference_datetime)
 
   // les observations par ordre chronologique
   sort_observations(observations, i);
-  show_observations(observations, i);
+  *numberObservations = i;
 
   return  OK;
 }
-int show_timeseries(struct Timeseries* timeseries, char* listArguments, int numberArguments)
+int read_timeseries(struct Observation observations[], int* numberObservations, struct Datetime* reference_datetime)
 {
   // Implementation de la fonction d'affichage
   // Lecture de la timeseries depuis l'entrée standard
@@ -340,13 +351,6 @@ int show_timeseries(struct Timeseries* timeseries, char* listArguments, int numb
   int year, month, day, hour, minute, second;
   // La date de reference de la serie temporelle
   struct tm reference_date;
-  struct Datetime reference_datetime;
-  // L'offset d'une observation
-  int offset;
-  // La valeur d'une observation
-  int value;
-
-  char* observation;
 
   // Lecture de la première ligne (datetime de référence)
   char* horodate = fgets(line, sizeof(line), stdin);
@@ -376,7 +380,7 @@ int show_timeseries(struct Timeseries* timeseries, char* listArguments, int numb
   // Conserver la valeur de la réference
   sscanf(line_copy, "%d-%d-%dT%d:%d:%d",&year, &month, &day, &hour, &minute, &second);
   
-  // Remplissage de la structure de la date de refenrece
+  // Remplissage de la structure de la date de reference
   reference_date = (struct tm) {
     .tm_year = year - 1900,
     .tm_mon = month - 1,
@@ -387,10 +391,12 @@ int show_timeseries(struct Timeseries* timeseries, char* listArguments, int numb
   };
 
   //Copie de la valeur de la date de reference dans l'objet manipulé
-  strcpy(reference_datetime.rfc3339_string, line_copy);
-  reference_datetime.t = utils_timegm(&reference_date);
+  strcpy(reference_datetime->rfc3339_string, line_copy);
+  reference_datetime->t = utils_timegm(&reference_date);
 
-  return manage_observations(reference_datetime);
+  int result = manage_observations(observations, *reference_datetime, numberObservations);
+
+  return result;
 }
 
 int validate_date(char* date)
@@ -519,6 +525,50 @@ bool is_observation_format_valid(const char* observation)
   }
   return 0;
 }
+
+void describe_observations(const struct Observation observations[], const int numberObservations,
+  struct Datetime* reference_datetime)
+{
+  struct Observation* first = observations;
+  struct Observation* last = observations + (numberObservations -1);
+
+  char* domain = "[%s, %s]";
+  char* codomain = "[%d, %d]";
+  char* size = "%d";
+  char* duration = "%f";
+
+  if (numberObservations < 1)
+  {
+    first->datetime = *reference_datetime;
+    last->datetime = *reference_datetime;
+    first->value = 0;
+    last->value = 0;
+
+    printf("Domain: [%s, %s]\n"
+         "Codomain: none\n"
+         "Size: %d\n"
+         "Duration: %.0f\n"
+         "Amplitude: %d\n",
+         first->datetime.rfc3339_string, last->datetime.rfc3339_string,
+         numberObservations,
+          difftime(first->datetime.t, last->datetime.t),
+          last->value - first->value
+         );
+    return;
+  }
+
+  printf("Domain: [%s, %s]\n"
+         "Codomain: [%d, %d]\n"
+         "Size: %d\n"
+         "Duration: %.0f\n"
+         "Amplitude: %d\n",
+         first->datetime.rfc3339_string, last->datetime.rfc3339_string,
+         first->value, last->value,
+         numberObservations,
+          difftime(last->datetime.t, first->datetime.t),
+          last->value - first->value
+         );
+}
 //endregion
 
 // Main
@@ -528,8 +578,12 @@ int main(int argc, char* argv[])
 {
   // Lecture et validation des entrées
   char* subcommand = argv[1];
-  int return_code = OK; // Code de retour par défaut;
+  int return_code = OK; // Code de retour par défaut
   struct Timeseries timeseries;
+  // La liste des observations
+  struct Observation observations[MAX_SIZE];
+  int numberObservations = 0;
+  struct  Datetime reference_datetime;
 
   // Vérification si le nombre d'arguments est correct
   if (argc < 2)
@@ -547,11 +601,24 @@ int main(int argc, char* argv[])
   else if (strcmp(subcommand, DESCRIBE_SUBCOMMAND) == 0)
   {
     // Appel de la fonction de description
+    return_code = read_timeseries(observations, &numberObservations, &reference_datetime);
+    if (return_code != 2)
+    {
+      describe_observations(observations, numberObservations, &reference_datetime);
+      return  OK;
+    }
+    return return_code;
   }
   else if (strcmp(subcommand, SHOW_SUBCOMMAND) == 0)
   {
     // Appel de la fonction d'affichage
-    return_code = show_timeseries(&timeseries, argv[2], argc);
+    return_code = read_timeseries(observations, &numberObservations, &reference_datetime);
+    if (return_code != 2)
+    {
+      show_observations(observations, numberObservations);
+      return  OK;
+    }
+    return return_code;
   }
   else
   {
