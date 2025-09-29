@@ -44,6 +44,7 @@ A timeseries is a text stream that must satisfy the following syntax:\n\
 #define SHOW_SUBCOMMAND "show"
 #define MIN_YEAR 1902
 #define MAX_YEAR 2037
+#define BASE_10 10
 
 // Regex Patterns
 #define INTEGER_PATTERN "^(0|([-]?[1-9][0-9]*))$"
@@ -129,7 +130,17 @@ struct Observation
 };
 
 //region Functions declarations
-int read_timeseries();
+/**
+ * Read, validate and store a timeseries from standard input.
+ * It takes a structure Observation array as parameter to store the observations,
+ * a pointer to an integer to store the number of observations read and a pointer
+ * to a Datetime structure to store the reference datetime of the timeseries.
+ * @param observations The array to store the observations.
+ * @param numberObservations A pointer to an integer to store the number of observations read.
+ * @param reference_datetime A pointer to a Datetime structure to store the reference datetime.
+ * @return An integer status code (0 for success, non-zero for errors).
+ */
+int read_timeseries(struct Observation observations[], size_t* numberObservations, struct Datetime* reference_datetime);
 
 /**
  * Validate a date string in the format YYYY-MM-DD.
@@ -188,7 +199,7 @@ bool is_observation_format_valid(const char* observation);
  * @param numberObservations A pointer to an integer to store the number of observations read.
  * @return An integer status code (0 for success, non-zero for errors).
  */
-int manage_observations(struct Observation observations[], struct Datetime reference_datetime, int* numberObservations);
+int manage_observations(struct Observation observations[], struct Datetime reference_datetime, size_t* numberObservations);
 
 /**
  * Sort observations in chronological order. It take a structure Observation array as parameter
@@ -196,7 +207,7 @@ int manage_observations(struct Observation observations[], struct Datetime refer
  * @param observations The array of observations to sort.
  * @param numberObservations The number of observations in the array.
  */
-void sort_observations(struct Observation observations[], int numberObservations);
+void sort_observations(struct Observation observations[], size_t numberObservations);
 /**
  * Compare two observations according to their offset value.
  * @param observation1 The first observation.
@@ -210,7 +221,7 @@ int compare_observations(const void* observation1, const void* observation2);
  * @param observations The array of observations to display.
  * @param numberObservations The number of observations in the array.
  */
-void show_observations(const struct Observation observations[], int numberObservations);
+void show_observations(const struct Observation observations[], size_t numberObservations);
 /**
  * Check if an observation already exists in the array of observations.
  * @param observations The array of observations to check.
@@ -218,7 +229,7 @@ void show_observations(const struct Observation observations[], int numberObserv
  * @param new_observation The observation to check for existence.
  * @return A pointer to the found observation, or NULL if not found.
  */
-struct Observation* is_contains(struct Observation observations[],struct Observation new_observation, int numberObservations);
+struct Observation* is_contains(struct Observation observations[], struct Observation new_observation, size_t numberObservations);
 /**
  * Display a description of the observations.It shows the domain (start and end datetime), the codomain (min and max values),
  * the size of the observations, the duration in seconds from the start to the end datetime and the amplitude (max - min).
@@ -226,22 +237,28 @@ struct Observation* is_contains(struct Observation observations[],struct Observa
  * @param numberObservations The number of observations in the array.
  * @param reference_datetime The reference datetime of the timeseries.
  */
-void describe_observations(const struct  Observation observations[], int numberObservations, struct Datetime* reference_datetime);
+void describe_observations(const struct  Observation observations[], size_t numberObservations,
+  const struct Datetime* reference_datetime);
+  /**
+   * Get the integer value from a string using a delimiter.
+   * @param str The input string.
+   * @param delimiter The delimiter to use for splitting the string.
+   * @return The integer value extracted from the string.
+   */
+int get_value(char* str, const char* delimiter);
 //endregion
-
-
 
 //region Functions definitions
 // ---------------------
-// TODO: Retirer cette fonction plutard
+// TODO: Retirer cette fonction plus tard
 void printObservation(struct Observation *observation)
 {
   printf("Observation----------------\nTimestamp : %lu\nRFC3339 Date : %s\nValue : %d\nOffset:%d\n",
     observation->datetime.t, observation->datetime.rfc3339_string, observation->value,observation->offset);
 }
-struct Observation* is_contains(struct Observation observations[],  struct Observation new_observation, int numberObservations)
+struct Observation* is_contains(struct Observation observations[],  const struct Observation new_observation, const size_t numberObservations)
 {
-  for (int i = 0; i < numberObservations; i++)
+  for (size_t i = 0; i < numberObservations; i++)
   {
     if ( observations[i].offset - new_observation.offset == 0 )
     {
@@ -251,10 +268,10 @@ struct Observation* is_contains(struct Observation observations[],  struct Obser
   return NULL;
 }
 
-void show_observations(const struct Observation observations[], const int numberObservations)
+void show_observations(const struct Observation observations[], const size_t numberObservations)
 {
   struct Observation observation;
-  for (int i = 0; i < numberObservations; i++)
+  for (size_t i = 0; i < numberObservations; i++)
   {
     observation = observations[i];
     printf("%s %d\n", observation.datetime.rfc3339_string, observation.value);
@@ -262,15 +279,15 @@ void show_observations(const struct Observation observations[], const int number
 }
 int compare_observations(const void* observation1, const void* observation2)
 {
-  return (((struct Observation*)observation1)->offset - ((struct Observation*)observation2)->
+  return (((const struct Observation*)observation1)->offset - ((const struct Observation*)observation2)->
     offset);
 }
-void sort_observations(struct Observation observations[], int numberObservations)
+void sort_observations(struct Observation observations[], const size_t numberObservations)
 {
   qsort(observations, numberObservations, sizeof(struct Observation), compare_observations);
 }
 int manage_observations(struct Observation observations[], struct Datetime reference_datetime,
-  int* numberObservations)
+  size_t* numberObservations)
 {
   char line[100];
   char line_copy[100];
@@ -280,7 +297,7 @@ int manage_observations(struct Observation observations[], struct Datetime refer
   char* observation_line;
   struct tm observation_info;
   // Indice de parcours des observations
-  int i = 0;
+  size_t i = 0;
   struct Datetime observation_datetime = reference_datetime;
   // Une instance de chaque observation
   struct Observation new_observation;
@@ -338,7 +355,7 @@ int manage_observations(struct Observation observations[], struct Datetime refer
 
   return  OK;
 }
-int read_timeseries(struct Observation observations[], int* numberObservations, struct Datetime* reference_datetime)
+int read_timeseries(struct Observation observations[], size_t* numberObservations, struct Datetime* reference_datetime)
 {
   // Implementation de la fonction d'affichage
   // Lecture de la timeseries depuis l'entrée standard
@@ -356,14 +373,14 @@ int read_timeseries(struct Observation observations[], int* numberObservations, 
   char* horodate = fgets(line, sizeof(line), stdin);
   // Retrait du caractère newline dans la chaine lu
   remove_newline(horodate);
-  // Copie de la ligne pour affichage en cas d'erreur
-  strcpy(line_copy, horodate);
-  if (horodate == NULL || !is_horodate_format_valid(horodate))
+  if (!is_horodate_format_valid(horodate))
   {
     //TODO: gérer l'erreur en cas de data non fournie
     fprintf(stderr, ERR_HORODATE_BAD_FORMAT);
     return ERR_OBSERVATION;
   }
+  // Copie de la ligne pour affichage en cas d'erreur
+  strcpy(line_copy, horodate);
   char* date = strtok(line, "T");
   char* time = strtok(NULL, "T");
   // Appel de la fonction de validation de la date
@@ -394,7 +411,7 @@ int read_timeseries(struct Observation observations[], int* numberObservations, 
   strcpy(reference_datetime->rfc3339_string, line_copy);
   reference_datetime->t = utils_timegm(&reference_date);
 
-  int result = manage_observations(observations, *reference_datetime, numberObservations);
+  const int result = manage_observations(observations, *reference_datetime, numberObservations);
 
   return result;
 }
@@ -402,9 +419,9 @@ int read_timeseries(struct Observation observations[], int* numberObservations, 
 int validate_date(char* date)
 {
   // Copie de la date pour l'affichage en cas d'erreur
-  const int year = atoi(strtok(date, DATE_DELIMITER));
-  const int month = atoi(strtok(NULL, DATE_DELIMITER));
-  const int day = atoi(strtok(NULL, DATE_DELIMITER));
+  const int year = get_value(date,DATE_DELIMITER);
+  const int month = get_value(NULL, DATE_DELIMITER);
+  const int day = get_value (NULL, DATE_DELIMITER);
 
   bool date_is_invalid = false;
 
@@ -451,11 +468,19 @@ int validate_date(char* date)
 
   return date_is_invalid == 0 ? 1 : 0;
 }
+int get_value(char* str, const char* delimiter)
+{
+  const char * token = strtok(str,delimiter);
+
+  if (token == NULL)
+    return -1;
+  return (int)strtol(token, NULL, BASE_10);
+}
 bool validate_time(char* time)
 {
-    const int hour = atoi(strtok(time,TIME_DELIMITER));
-    const int minute = atoi(strtok(NULL,TIME_DELIMITER));
-    const int second = atoi(strtok(NULL,TIME_DELIMITER));
+    const int hour = get_value(time, TIME_DELIMITER);
+    const int minute = get_value(NULL, TIME_DELIMITER);
+    const int second = get_value(NULL, TIME_DELIMITER);
 
     bool time_is_invalid = false;
   if ((hour < 0 || hour > 23) || (minute < 0 || minute > 59) || (second < 0 || second > 59))
@@ -505,7 +530,7 @@ void remove_newline(char* chaine)
 
 bool validate_observation(char* observation)
 {
-  char* offset = strtok(observation, OBSERVATION_DELIMITER);
+  const char* offset = strtok(observation, OBSERVATION_DELIMITER);
 
   return is_positive_integer(offset);
 }
@@ -526,40 +551,29 @@ bool is_observation_format_valid(const char* observation)
   return 0;
 }
 
-void describe_observations(const struct Observation observations[], const int numberObservations,
-  struct Datetime* reference_datetime)
+void describe_observations(const struct Observation observations[], const size_t numberObservations,
+  const struct Datetime* reference_datetime)
 {
-  struct Observation* first = observations;
-  struct Observation* last = observations + (numberObservations -1);
-
-  char* domain = "[%s, %s]";
-  char* codomain = "[%d, %d]";
-  char* size = "%d";
-  char* duration = "%f";
+  const struct Observation* first = observations;
+  const struct Observation* last = observations + (numberObservations -1);
 
   if (numberObservations < 1)
   {
-    first->datetime = *reference_datetime;
-    last->datetime = *reference_datetime;
-    first->value = 0;
-    last->value = 0;
-
     printf("Domain: [%s, %s]\n"
          "Codomain: none\n"
-         "Size: %d\n"
-         "Duration: %.0f\n"
+         "Size: %zu\n"
+         "Duration: %d\n"
          "Amplitude: %d\n",
-         first->datetime.rfc3339_string, last->datetime.rfc3339_string,
+         reference_datetime->rfc3339_string, reference_datetime->rfc3339_string,
          numberObservations,
-          difftime(first->datetime.t, last->datetime.t),
-          last->value - first->value
-         );
+          0,
+          0);
     return;
   }
 
   printf("Domain: [%s, %s]\n"
          "Codomain: [%d, %d]\n"
-         "Size: %d\n"
+         "Size: %zu\n"
          "Duration: %.0f\n"
          "Amplitude: %d\n",
          first->datetime.rfc3339_string, last->datetime.rfc3339_string,
@@ -574,15 +588,14 @@ void describe_observations(const struct Observation observations[], const int nu
 // Main
 // ----
 
-int main(int argc, char* argv[])
+int main(const int argc, char* argv[])
 {
   // Lecture et validation des entrées
   char* subcommand = argv[1];
   int return_code = OK; // Code de retour par défaut
-  struct Timeseries timeseries;
   // La liste des observations
   struct Observation observations[MAX_SIZE];
-  int numberObservations = 0;
+  size_t numberObservations = 0;
   struct  Datetime reference_datetime;
 
   // Vérification si le nombre d'arguments est correct
