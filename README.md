@@ -71,7 +71,7 @@ Une description plus détaillé du sujet de ce projet est disponible sur le dép
 
 ## Auteur ou autrice
 
-Mbouna Sngwa Ulrich Stanislas (MBOU23309701)
+Mbouna Songwa Ulrich Stanislas (MBOU23309701)
 
 ## Fonctionnement
 
@@ -89,7 +89,7 @@ faire fonctionner, il est nécessaire de suivre les étapes suivantes :
 
 2. `exécution` : Pour exécuter le programme, il faut utiliser la commande 
 `./bin/tempo subcommand` 
-   dans le terminal où `subcommand` est la sous-commande que vous souhaitez 
+   dans le terminal où `subcommand` est la sous commande que vous souhaitez 
    exécuter parmi celle énoncée plus haut. Cette commande lance 
    l'exécutable `tempo` et permet d'interagir avec le programme via la ligne 
    de commande. 
