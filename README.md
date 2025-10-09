@@ -1,39 +1,16 @@
 # Travail pratique 1: Mise en place de l'application `tempo`
 
-## Format Markdown (supprimer cette section avant la remise)
-
-N'oubliez pas de bien exploiter le format Markdown.
-
-Sauter une ligne pour changer de paragraphe.
-
-Mettre les noms de fichier et bout de code courts entre apostrophes inversés.
-Par exemple, si vous parlez du fichier `Makefile`.
-
-Mettre les longs bouts de code dans des blocs de code (triples apostrophes
-inversés). Par exemple, vous pouvez donner un exemple de commande comme suit:
-
-```sh
-$ make
-$ ls -a
-```
-
-Utiliser des listes à puces ou des énumérations le plus possible (plus agréable
-à lire). Par exemple, pour décrire le contenu du projet:
-
-* `README.md`: ce fichier
-* `Makefile`: permet d'automatiser la compilation
-* etc.
-
-Bien aérer le contenu du fichier source (`README.md`). Éviter les longues
-lignes dans le fichier Markdown (par exemple, limiter à 80) pour une meilleure
-lisibilité avec un éditeur de texte.
-
 ## Description
 
 Ce projet a pour but de concevoir les bases d'une application nommée `tempo` 
 qui permet de manipuler des séries temporelles (aussi appelées séries 
 chronologiques), c'est-à-dire « une suite de valeurs numériques 
-représentant l'évolution d'une quantité spécifique au cours du temps ». 
+représentant l'évolution d'une quantité spécifique au cours du temps ».
+
+Le programme doit être capable de lire une série temporelle à partir de 
+l'entrée standard (stdin), puis afficher sur la sortie standard (stdout)
+différentes informations à propos de cette série temporelle en fonction de la
+sous commande choisie.
 
 On pourra donc utiliser la commande `tempo` à laquelle on pourra associer
 plusieurs sous commandes parmi les suivantes :
@@ -67,9 +44,10 @@ maintenance de logiciels à l'Université du Québec à Montréal (UQAM) enseign
 par Alexandre Blondin Massé durant la session d'automne 2025.
 
 
-Une description plus détaillé du sujet de ce projet est disponible sur le dépôt Gitlab [sujet du travail](sujet.md).
+Une description plus détaillée du sujet de ce projet est disponible sur le  
+dépôt Gitlab [sujet du travail](sujet.md).
 
-## Auteur ou autrice
+## Auteur
 
 Mbouna Songwa Ulrich Stanislas (MBOU23309701)
 
@@ -90,7 +68,7 @@ faire fonctionner, il est nécessaire de suivre les étapes suivantes :
 2. `exécution` : Pour exécuter le programme, il faut utiliser la commande 
 `./bin/tempo subcommand` 
    dans le terminal où `subcommand` est la sous commande que vous souhaitez 
-   exécuter parmi celle énoncée plus haut. Cette commande lance 
+   exécuter parmi celles énoncées plus haut. Cette commande lance 
    l'exécutable `tempo` et permet d'interagir avec le programme via la ligne 
    de commande. 
 
@@ -103,11 +81,42 @@ faire fonctionner, il est nécessaire de suivre les étapes suivantes :
    des données représentant des observations de la série temporelle au 
    format indiqué dans le manuel d'utilisation.
 
+   Concernant le format des données en entrée, pour les sous commandes `show` et
+   `describe`, une première ligne contenant la date de référence au format
+   `AAAA-mm-JJTHH:MM:SS` doit être saisie, suivie de plusieurs lignes 
+   contenant chacune une observation au format `OFFSET VALUE` où `OFFSET` est
+   le nombre de secondes écoulées depuis la date de référence et `VALUE` est
+   la valeur observée à cette horodate. Par exemple, pour une date de
+   référence `2023-10-01T12:00:00` et deux observations, la première à
+   l'horodate `2023-10-01T12:30:00` avec une valeur de `5` et la
+   deuxième à l'horodate `2023-10-01T13:00:00` avec une valeur de `10`,
+   l'input à saisir serait le suivant :
+
+    ```
+   2023-10-01T12:00:00
+   1800 5
+   3600 10
+   ```
+
+  On obtiendra en sortie de cette saisie, pour la sous commande `show` :
+
+   ```
+   2023-10-01T12:30:00 5
+   2023-10-01T13:00:00 10
+   ```
+
+   Et pour la sous commande `describe` :
+
+   ```
+   Domain: [2023-10-01T12:00:00, 2023-10-01T13:00:00]
+   Codomain: [5, 10]
+   Size: 2
+   Duration: 3600
+   Amplitude: 5
+   ```
+
+   Lorsqu'aucunes de ces règles ne sont respectées, le programme affiche des messages d'erreur appropriés. Tous cas d'erreurs prévus sont testés dans la suite de tests automatiques et tous a été géré.
 ## Tests
-
-[//]: # (Expliquez ici comment lancer la suite de tests automatiques avec la commande)
-
-[//]: # (`make test`, ainsi que le résultat que vous obtenez.)
 
 Pour lancer la suite de tests automatiques, il faut utiliser la commande
 `make test` dans le terminal. Cette commande utilise le fichier `Makefile` pour
@@ -122,98 +131,95 @@ $ make test
 Une fois cette commande exécutée, vous devriez voir les résultats des tests s'afficher
 dans le terminal, indiquant si les tests ont réussi ou échoué.
 
-```
-
-mbou23309701@msus:~/Documents/INF3135/TPs/TP1/inf3135-253-tp1$ make test
-make build -C src
-make[1] : on entre dans le répertoire « /home/mbou23309701/Documents/INF3135/TPs/TP1/inf3135-253-tp1/src »
-make[1]: Rien à faire pour « build ».
-make[1] : on quitte le répertoire « /home/mbou23309701/Documents/INF3135/TPs/TP1/inf3135-253-tp1/src »
-mkdir -p bin
-cp src/tempo bin/tempo
-make test -C bats
-make[1] : on entre dans le répertoire « /home/mbou23309701/Documents/INF3135/TPs/TP1/inf3135-253-tp1/bats »
-bats-core/bin/bats test_tempo.bats
-test_tempo.bats
- ✓ tempo help shows the help
- ✓ tempo help mentions the describe subcommand
- ✓ tempo help mentions the help subcommand
- ✓ tempo help mentions the show subcommand
- ✓ tempo without subcommand returns an error
- ✓ tempo with unrecognized subcommand returns an error
-
-6 tests, 0 failures
-
-bats-core/bin/bats test_input.bats
-test_input.bats
- ✓ tempo show with datetime missing the character T returns an error
- ✓ tempo show with wrong character in date returns an error
- ✓ tempo show with wrong character in time returns an error
- ✓ tempo show with wrong day returns an error
- ✓ tempo show with wrong month returns an error
- ✓ tempo show with wrong year returns an error
- ✓ tempo show with wrong character in observation returns an error
- ✓ tempo show with wrong offset format returns an error
- ✓ tempo show with wrong value format returns an error
- ✓ tempo show with negative offset format returns an error
-
-10 tests, 0 failures
-
-bats-core/bin/bats test_describe.bats
-test_describe.bats
- ✓ tempo describe with empty timeseries displays the domain
- ✓ tempo describe with timeseries of size 1 displays the domain
- ✓ tempo describe with chronological timeseries of size 2 displays the domain
- ✓ tempo describe with antichronological timeseries of size 2 displays the domain
- ✓ tempo describe with timeseries with repeated offsets displays the domain
- ✓ tempo describe with empty timeseries displays the codomain
- ✓ tempo describe with timeseries of size 1 displays the codomain
- ✓ tempo describe with chronological timeseries of size 2 displays the codomain
- ✓ tempo describe with antichronological timeseries of size 2 displays the codomain
- ✓ tempo describe with timeseries with repeated offsets displays the codomain
- ✓ tempo describe with empty timeseries displays the size
- ✓ tempo describe with timeseries of size 1 displays the size
- ✓ tempo describe with chronological timeseries of size 2 displays the size
- ✓ tempo describe with antichronological timeseries of size 2 displays the size
- ✓ tempo describe with timeseries with repeated offsets displays the size
- ✓ tempo describe with empty timeseries displays the duration
- ✓ tempo describe with timeseries of size 1 displays the duration
- ✓ tempo describe with chronological timeseries of size 2 displays the duration
- ✓ tempo describe with antichronological timeseries of size 2 displays the duration
- ✓ tempo describe with timeseries with repeated offsets displays the duration
- ✓ tempo describe with empty timeseries displays the amplitude
- ✓ tempo describe with timeseries of size 1 displays the amplitude
- ✓ tempo describe with chronological timeseries of size 2 displays the amplitude
- ✓ tempo describe with antichronological timeseries of size 2 displays the amplitude
- ✓ tempo describe with timeseries with repeated offsets displays the amplitude
-
-25 tests, 0 failures                                                                                                                                                                                
-
-bats-core/bin/bats test_show.bats
-test_show.bats
- ✓ tempo show with empty timeseries works
- ✓ tempo show with timeseries of size 1 works
- ✓ tempo show with chronological timeseries of size 2 works
- ✓ tempo show with antichronological timeseries of size 2 works
- ✓ tempo show with timeseries with repeated offsets works
- ✓ tempo show with year-changing timeseries works
- ✓ tempo show with month-changing timeseries works
- ✓ tempo show with day-changing timeseries works
- ✓ tempo show with hour-changing timeseries works
- ✓ tempo show with minute-changing timeseries works
-
-10 tests, 0 failures                                                                                                                                                                                                                  
-
-bats-core/bin/bats test_memory.bats
-test_memory.bats
- ✓ tempo describe runs without memory problem
- ✓ tempo help runs without memory problem
- ✓ tempo show runs without memory problem
-
-3 tests, 0 failures                                                                                                                                                                                                                   
-
-make[1] : on quitte le répertoire « /home/mbou23309701/Documents/INF3135/TPs/TP1/inf3135-253-tp1/bats »
-```
+    mbou23309701@msus:~/Documents/INF3135/TPs/TP1/inf3135-253-tp1$ make test
+    make build -C src
+    make[1] : on entre dans le répertoire « /home/mbou23309701/Documents/INF3135/TPs/TP1/inf3135-253-tp1/src »
+    make[1]: Rien à faire pour « build ».
+    make[1] : on quitte le répertoire « /home/mbou23309701/Documents/INF3135/TPs/TP1/inf3135-253-tp1/src »
+    mkdir -p bin
+    cp src/tempo bin/tempo
+    make test -C bats
+    make[1] : on entre dans le répertoire « /home/mbou23309701/Documents/INF3135/TPs/TP1/inf3135-253-tp1/bats »
+    bats-core/bin/bats test_tempo.bats
+    test_tempo.bats
+    ✓ tempo help shows the help
+    ✓ tempo help mentions the describe subcommand
+    ✓ tempo help mentions the help subcommand
+    ✓ tempo help mentions the show subcommand
+    ✓ tempo without subcommand returns an error
+    ✓ tempo with unrecognized subcommand returns an error
+    
+    6 tests, 0 failures
+    
+    bats-core/bin/bats test_input.bats
+    test_input.bats
+    ✓ tempo show with datetime missing the character T returns an error
+    ✓ tempo show with wrong character in date returns an error
+    ✓ tempo show with wrong character in time returns an error
+    ✓ tempo show with wrong day returns an error
+    ✓ tempo show with wrong month returns an error
+    ✓ tempo show with wrong year returns an error
+    ✓ tempo show with wrong character in observation returns an error
+    ✓ tempo show with wrong offset format returns an error
+    ✓ tempo show with wrong value format returns an error
+    ✓ tempo show with negative offset format returns an error
+    
+    10 tests, 0 failures
+    
+    bats-core/bin/bats test_describe.bats
+    test_describe.bats
+    ✓ tempo describe with empty timeseries displays the domain
+    ✓ tempo describe with timeseries of size 1 displays the domain
+    ✓ tempo describe with chronological timeseries of size 2 displays the domain
+    ✓ tempo describe with antichronological timeseries of size 2 displays the domain
+    ✓ tempo describe with timeseries with repeated offsets displays the domain
+    ✓ tempo describe with empty timeseries displays the codomain
+    ✓ tempo describe with timeseries of size 1 displays the codomain
+    ✓ tempo describe with chronological timeseries of size 2 displays the codomain
+    ✓ tempo describe with antichronological timeseries of size 2 displays the codomain
+    ✓ tempo describe with timeseries with repeated offsets displays the codomain
+    ✓ tempo describe with empty timeseries displays the size
+    ✓ tempo describe with timeseries of size 1 displays the size
+    ✓ tempo describe with chronological timeseries of size 2 displays the size
+    ✓ tempo describe with antichronological timeseries of size 2 displays the size
+    ✓ tempo describe with timeseries with repeated offsets displays the size
+    ✓ tempo describe with empty timeseries displays the duration
+    ✓ tempo describe with timeseries of size 1 displays the duration
+    ✓ tempo describe with chronological timeseries of size 2 displays the duration
+    ✓ tempo describe with antichronological timeseries of size 2 displays the duration
+    ✓ tempo describe with timeseries with repeated offsets displays the duration
+    ✓ tempo describe with empty timeseries displays the amplitude
+    ✓ tempo describe with timeseries of size 1 displays the amplitude
+    ✓ tempo describe with chronological timeseries of size 2 displays the amplitude
+    ✓ tempo describe with antichronological timeseries of size 2 displays the amplitude
+    ✓ tempo describe with timeseries with repeated offsets displays the amplitude
+    
+    25 tests, 0 failures
+    
+    bats-core/bin/bats test_show.bats
+    test_show.bats
+    ✓ tempo show with empty timeseries works
+    ✓ tempo show with timeseries of size 1 works
+    ✓ tempo show with chronological timeseries of size 2 works
+    ✓ tempo show with antichronological timeseries of size 2 works
+    ✓ tempo show with timeseries with repeated offsets works
+    ✓ tempo show with year-changing timeseries works
+    ✓ tempo show with month-changing timeseries works
+    ✓ tempo show with day-changing timeseries works
+    ✓ tempo show with hour-changing timeseries works
+    ✓ tempo show with minute-changing timeseries works
+    
+    10 tests, 0 failures
+    
+    bats-core/bin/bats test_memory.bats
+    test_memory.bats
+    ✓ tempo describe runs without memory problem
+    ✓ tempo help runs without memory problem
+    ✓ tempo show runs without memory problem
+    
+    3 tests, 0 failures
+    
+    make[1] : on quitte le répertoire « /home/mbou23309701/Documents/INF3135/TPs/TP1/inf3135-253-tp1/bats »
 
 
 ## Dépendances
