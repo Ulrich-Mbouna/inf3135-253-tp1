@@ -85,12 +85,12 @@ A timeseries is a text stream that must satisfy the following syntax:\n\
 #define INTEGER_PATTERN "^(0|([-]?[1-9][0-9]*))$"
 #define POSITIVE_INTEGER_PATTERN "^(0|([1-9][0-9]*))$"
 #define HORODATE_FORMAT_PATTERN "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}$"
-#define OBSERVATION_FORMAT_PATTERN "^-?[0-9]{1,}[[:blank:]]+-?[0-9]{1,}[[:blank:]]*$"
+#define OBSERVATION_FORMAT_PATTERN "^-?[0-9]+[[:blank:]]+-?[0-9]+[[:blank:]]*$"
 
 // String delimiters
 #define DATE_DELIMITER "-"
 #define TIME_DELIMITER ":"
-#define OBSERVATION_DELIMITER " "
+#define OBSERVATION_DELIMITER " \t"
 
 // Error codes and error messages
 #define ERR_SUBCOMMAND_MANDATORY_MSG "error: subcommand is mandatory\n"
@@ -340,7 +340,6 @@ int manage_observations(struct Observation observations[],
   struct Observation new_observation;
   struct Observation* existant_observation;
 
-
   while ((observation_line = fgets(line, sizeof(line), stdin))) {
     remove_newline(observation_line);
     strcpy(line_copy, observation_line);
@@ -410,9 +409,11 @@ int read_timeseries(struct Observation observations[],
 
   // Reading and validating the reference datetime
   char* horodate = fgets(line, sizeof(line), stdin);
-  // Remove the newline character from the read string
-  remove_newline(horodate);
-  if (!is_horodate_format_valid(horodate)) {
+  if (horodate != NULL) {
+    // Remove the newline character from the read string
+    remove_newline(horodate);
+  }
+  if (horodate == NULL || !is_horodate_format_valid(horodate)) {
     fprintf(stderr, ERR_HORODATE_BAD_FORMAT);
     return ERR_OBSERVATION;
   }
@@ -558,7 +559,9 @@ void remove_newline(char* chaine) {
 }
 
 bool validate_observation(char* observation) {
+  // printf("Observation : %s\n", observation);
   const char* offset = strtok(observation, OBSERVATION_DELIMITER);
+  // printf("Offset : %s\n", offset);
 
   return is_positive_integer(offset);
 }
