@@ -559,9 +559,7 @@ void remove_newline(char* chaine) {
 }
 
 bool validate_observation(char* observation) {
-  // printf("Observation : %s\n", observation);
   const char* offset = strtok(observation, OBSERVATION_DELIMITER);
-  // printf("Offset : %s\n", offset);
 
   return is_positive_integer(offset);
 }
