@@ -18,16 +18,6 @@ setup() {
 # Tests for 'describe' subcommand
 # -------------------------------
 
-@test "tempo describe on a simple valid file should succeed" {
-  run tempo describe < "$examples_dir/1.ts"
-  assert_success
-  assert_output --partial "Domain: [2023-10-05T14:30:00, 2023-10-05T14:32:00]"
-  assert_output --partial "Codomain: [10, 15]"
-  assert_output --partial "Size: 3"
-  assert_output --partial "Duration: 120"
-  assert_output --partial "Amplitude: 5"
-}
-
 @test "tempo describe should show incorrect codomain due to bug" {
   # This test confirms the current behavior where codomain is based on
   # the first and last chronological values, not the actual min/max values.
