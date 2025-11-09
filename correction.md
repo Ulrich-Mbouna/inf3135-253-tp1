@@ -6,7 +6,7 @@
 * Prénom et nom: Mbouna Songwa Ulrich Stanislas
 * Code Permanent: MBOU23309701
 
-## Total: 89/100
+## Total: 94/100
 
 ## Vérification de base:
 
@@ -24,7 +24,7 @@
 * Nombre de tests réussis? 60
 * Voir le rapport Bats en annexe
 
-## Qualité du code: 6/15
+## Qualité du code: 11/15
 
 * Identifications significatifs? oui
 * Syntaxe uniforme? oui
@@ -35,11 +35,8 @@
 * Présence de valeurs magiques répétées? non
 * Code bien factorisé? non
 * Bonne décomposition fonctionnelle? non
-* On retrouve des paramètres de fonctions qui ne sont pas utilisés (ligne 326). -2pts
 * On retrouve trop de commentaires qui paraphrasent le code. -2pts
 * La fonction `manage_observations` n’est pas bien factorisée. -2pts
-* La fonction `read_timeseries` retourne toujours 2. -1pt
-* On retrouve des conditions qui sont toujours vraies ou toujours fausses (ligne 465), alors ce qui suit est mort. -2pts
 
 ## Documentation: 15/15
 
